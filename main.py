@@ -3,11 +3,25 @@
 from typing import Annotated
 
 from fastapi import FastAPI, Path, Query, HTTPException
-
+from app.models.movies import MovieModel
 from app.models.users import UserModel
+from app.schemas.movies import (
+    MovieResponse,
+    CreateMovieRequest,
+    MovieUpdateRequest,
+    MovieSearchParams
+)
 from app.schemas.users import UserCreateRequest, UserUpdateRequest, UserSearchParams, UserResponse
-
+from app.routers.users import user_router
 app = FastAPI()
+
+# include router in app
+app.include_router(user_router)
+
+# create dummy for test
+UserModel.create_dummy()
+MovieModel.create_dummy()
+
 
 UserModel.create_dummy()  # API 테스트를 위한 더미를 생성하는 메서드 입니다.
 @app.post("/users")
@@ -54,7 +68,48 @@ async def search_users(query_params: Annotated[UserSearchParams, Query()]) -> li
         raise HTTPException(status_code=404)
     return filtered_users
 
-if __name__ == '__main__':
+
+
+## movies router 시작
+@app.post('/movies', response_model=MovieResponse, status_code=201)
+async def create_movie(data: CreateMovieRequest):
+	movie = MovieModel.create(**data.model_dump())
+	return movie
+
+
+@app.get('/movies', response_model=list[MovieResponse], status_code=200)
+async def get_movies(query_params: Annotated[MovieSearchParams, Query()]):
+    valid_query = {key: value for key, value in query_params.model_dump().items() if value is not None}
+
+    if valid_query:
+        return MovieModel.filter(**valid_query)
+
+    return MovieModel.all()
+
+@app.get('/movies/{movie_id}', response_model=MovieResponse, status_code=200)
+async def get_movie(movie_id: int = Path(gt=0)):
+	movie = MovieModel.get(id=movie_id)
+	if movie is None:
+		raise HTTPException(status_code=404)
+	return movie
+
+@app.patch('/movies/{movie_id}', response_model=MovieResponse, status_code=200)
+async def edit_movie(data: MovieUpdateRequest, movie_id: int = Path(gt=0)):
+	movie = MovieModel.get(id=movie_id)
+	if movie is None:
+		raise HTTPException(status_code=404)
+	movie.update(**data.model_dump())
+	return movie
+
+@app.delete('/movies/{movie_id}', status_code=204)
+async def delete_movie(movie_id: int = Path(gt=0)):
+	movie = MovieModel.get(id=movie_id)
+	if movie is None:
+		raise HTTPException(status_code=404)
+	movie.delete()
+	return
+
+if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host='0.0.0.0', port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8000)

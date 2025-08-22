@@ -12,12 +12,13 @@ from app.schemas.movies import (
     MovieSearchParams
 )
 from app.schemas.users import UserCreateRequest, UserUpdateRequest, UserSearchParams, UserResponse
+from app.routers.movies import movie_router
 from app.routers.users import user_router
 app = FastAPI()
 
 # include router in app
 app.include_router(user_router)
-
+app.include_router(movie_router)
 # create dummy for test
 UserModel.create_dummy()
 MovieModel.create_dummy()

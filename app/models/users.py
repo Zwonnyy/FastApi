@@ -1,10 +1,9 @@
-# app/models/users.py
-
 from enum import StrEnum
 
 from tortoise import fields, Model
 
 from app.models.base import BaseModel
+
 
 class GenderEnum(StrEnum):
     MALE = "male"
@@ -16,6 +15,7 @@ class User(BaseModel, Model):
     hashed_password = fields.CharField(max_length=128)
     age = fields.IntField()
     gender = fields.CharEnumField(GenderEnum)
+    profile_image_url = fields.CharField(max_length=255, null=True)  # 추가된 필드
     last_login = fields.DatetimeField(null=True)
 
     class Meta:

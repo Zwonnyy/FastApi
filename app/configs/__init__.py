@@ -1,5 +1,3 @@
-# app/configs/__init__.py
-
 from app.configs.base import Config
 
 

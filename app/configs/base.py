@@ -1,7 +1,7 @@
-# app/configs/base.py
 
+import os.path
+from pathlib import Path
 from pydantic_settings import BaseSettings
-from tortoise import fields
 
 
 class Config(BaseSettings):
@@ -18,6 +18,6 @@ class Config(BaseSettings):
     MYSQL_DB: str = "fastapi_assignment"
     MYSQL_CONNECT_TIMEOUT: int = 5
     CONNECTION_POOL_MAXSIZE: int = 10
-class BaseModel:
-    id = fields.BigIntField(primary_key=True, autoincrement=True)
-    created_at = fields.DatetimeField(auto_now_add=True)
+
+    BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
+    MEDIA_DIR: str = os.path.join(BASE_DIR, "media")

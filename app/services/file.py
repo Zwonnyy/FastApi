@@ -1,12 +1,18 @@
-# app/services/file.py
 import os
 
 from fastapi import HTTPException, UploadFile
 
 from app.configs import config
 from app.models.movies import Movie
+from app.models.reviews import Review
 from app.models.users import User
-
+from app.utils.file import (
+    FileDoesNotExist,
+    FileExtensionError,
+    delete_file,
+    upload_file,
+    validate_image_extension,
+)
 
 
 class FileUploadService:
@@ -47,3 +53,11 @@ class FileUploadService:
         await movie.save()
 
         return movie
+
+    async def review_image_upload(self, review: Review, file: UploadFile) -> Review:
+        upload_dir = "reviews/images"
+        saved_image_url = await self._image_upload(file, upload_dir, review.review_image_url)
+        review.review_image_url = saved_image_url
+        await review.save()
+
+        return review

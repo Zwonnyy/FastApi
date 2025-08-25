@@ -1,55 +1,53 @@
-# app/services/file.py
+# app/utils/file.py
+
 import os
+import uuid
+from pathlib import Path
+from typing import Union
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 
-from app.configs import config
-from app.models.movies import Movie
-from app.models.users import User
-from app.utils.file import (
-    FileDoesNotExist,
-    FileExtensionError,
-    delete_file,
-    upload_file,
-    validate_image_extension,
-)
+IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif"]
 
 
-class FileUploadService:
-    def __init__(self) -> None:
-        self.save_dir_path = config.MEDIA_DIR
+class FileExtensionError(Exception):
+    def __init__(self, valid_extensions: list[str]):
+        super().__init__(f"not allowed extension. available extensions: {valid_extensions}")
 
-    async def _image_upload(self, file: UploadFile, upload_dir: str, prev_image_url: str | None = None) -> str:
-        """파일을 업로드하는 서비스 로직"""
-        try:
-            validate_image_extension(file)
-            saved_path = await upload_file(file, os.path.join(self.save_dir_path, upload_dir))
-            file_url = os.path.relpath(saved_path, self.save_dir_path)
-        except FileExtensionError as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
 
-        try:
-            if prev_image_url:
-                delete_file(os.path.join(self.save_dir_path, prev_image_url))
-        except FileDoesNotExist:
-            return file_url
+class FileDoesNotExist(Exception):
+    def __init__(self, file_path: Union[str, Path]):
+        super().__init__(f"file does not exist: {file_path}")
 
-        return saved_path
 
-    async def user_profile_image_upload(self, user: User, file: UploadFile) -> User:
-        upload_dir = "users/profile_images"
-        saved_image_url = await self._image_upload(file, upload_dir, user.profile_image_url)
-        user.profile_image_url = saved_image_url
-        await user.save()
+async def upload_file(file: UploadFile, upload_dir_path: str) -> str:
+    # 파일 확장자 분리
+    assert file.filename
+    filename, ext = file.filename.rsplit(".", 1) if "." in file.filename else (file.filename, "")
 
-        return user
+    # UUID가 추가된 유니크한 파일명 생성
+    unique_filename = f"{filename}_{uuid.uuid4().hex}.{ext}" if ext else f"{filename}_{uuid.uuid4().hex}"
 
-    async def movie_poster_image_upload(self, movie: Movie, file: UploadFile) -> Movie:
-        upload_dir = "movies/poster_images"
-        saved_image_url = await self._image_upload(file, upload_dir, movie.poster_image_url)
-        movie.poster_image_url = saved_image_url
-        await movie.save()
+    os.makedirs(upload_dir_path, exist_ok=True)  # 업로드 폴더가 없으면 생성
 
-        return movie
+    file_path = f"{upload_dir_path}/{unique_filename}"
+
+    with open(file_path, "wb") as f:
+        f.write(await file.read())
+
+    return file_path
+
+
+def delete_file(file_path: str) -> None:
+    if not os.path.exists(file_path):
+        raise FileDoesNotExist(file_path)
+
+    os.remove(file_path)
+
+
+def validate_image_extension(file: UploadFile) -> str:
+    assert file.filename
+    filename, ext = file.filename.rsplit(".", 1) if "." in file.filename else (file.filename, "")
+    if ext not in IMAGE_EXTENSIONS:
+        raise FileExtensionError(IMAGE_EXTENSIONS)
+    return ext
